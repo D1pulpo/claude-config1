@@ -36,7 +36,7 @@ FILE=$(jq -r '.tool_input.file_path // empty')
 has() { command -v "$1" >/dev/null; }
 run() { "$@" >&2 || exit 2; }
 case "$FILE" in
-  *.py) run python3 -m py_compile "$FILE"; has ruff && { ruff check --quiet "$FILE" >&2 || true; } ;;
+  *.py) run python3 -I -m py_compile "$FILE"; has ruff && { ruff check --quiet "$FILE" >&2 || true; } ;;
   *.sh|*.bash) run bash -n "$FILE"; has shellcheck && run shellcheck -S error "$FILE" ;;
   *.json) run jq empty "$FILE" ;;
   *.js|*.mjs|*.cjs) has node && run node --check "$FILE" ;;
