@@ -29,21 +29,32 @@ fi
 # 2. HOOK AUTOMÁTICO MULTI-LENGUAJE (PostToolUse)
 # Valida rápido tras cada Edit/Write; exit 2 devuelve el error (stderr) a Claude para que lo corrija.
 # Si falta la herramienta o el proyecto (tsconfig, Cargo.toml, go.mod), se salta en vez de bloquear.
+# cargo y tsc ejecutan código del proyecto (build.rs, node_modules): solo corren en carpetas de ~/.claude/trusted-dirs.
+cp "$(dirname "$0")/trusted-dirs" ~/.claude/trusted-dirs
 cat << 'EOF' > ~/.claude/hooks/auto-check.sh
 #!/usr/bin/env bash
 FILE=$(jq -r '.tool_input.file_path // empty')
 [ -n "$FILE" ] && [ -f "$FILE" ] || exit 0
 has() { command -v "$1" >/dev/null; }
+trusted() {
+  local d here; here=$(pwd -P)
+  while IFS= read -r d; do
+    case "$d" in ''|'#'*) continue ;; esac
+    d=${d/#\~/$HOME}; d=${d%/}
+    case "$here/" in "$d"/*) return 0 ;; esac
+  done 2>/dev/null < ~/.claude/trusted-dirs
+  return 1
+}
 run() { "$@" >&2 || exit 2; }
 case "$FILE" in
   *.py) run python3 -I -m py_compile "$FILE"; has ruff && { ruff check --quiet "$FILE" >&2 || true; } ;;
   *.sh|*.bash) run bash -n "$FILE"; has shellcheck && run shellcheck -S error "$FILE" ;;
   *.json) run jq empty "$FILE" ;;
   *.js|*.mjs|*.cjs) has node && run node --check "$FILE" ;;
-  *.ts|*.tsx) [ -f tsconfig.json ] && run npx --no-install tsc --noEmit ;;
+  *.ts|*.tsx) [ -f tsconfig.json ] && trusted && run npx --no-install tsc --noEmit ;;
   *.c) has gcc && run gcc -fsyntax-only "$FILE" ;;
   *.cpp|*.cc|*.cxx) has g++ && run g++ -fsyntax-only "$FILE" ;;
-  *.rs) [ -f Cargo.toml ] && run cargo check --quiet ;;
+  *.rs) [ -f Cargo.toml ] && trusted && run cargo check --quiet ;;
   *.go) [ -f go.mod ] && has go && run go vet ./... ;;
   *.lua) has luac && run luac -p "$FILE" ;;
 esac

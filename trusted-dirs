@@ -1,0 +1,3 @@
+# Carpetas de confianza: el hook solo ejecuta cargo check y tsc (código del proyecto) dentro de estas rutas.
+# Una ruta absoluta por línea (se admite ~). Incluye sus subcarpetas. Ejemplo:
+# /home/user/mi-juego
